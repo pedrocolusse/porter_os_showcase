@@ -1,0 +1,1722 @@
+"use client"
+
+import type React from "react"
+import { staticFonts } from "./fonts"
+import { variableFonts } from "./fonts"
+import { useState, useEffect } from "react"
+import { MarkdownRenderer } from "@/components/MarkdownRenderer"
+import {
+  Home,
+  Wrench,
+  FileText,
+  FolderOpen,
+  BookOpen,
+  ChevronDown,
+  Calculator,
+  FileSpreadsheet,
+  Presentation,
+  ExternalLink,
+  Download,
+  Clock,
+  Sparkles,
+  Search,
+  TrendingUp,
+  DollarSign,
+  Globe,
+  Zap,
+  FileEdit,
+  Award,
+  ArrowLeft,
+  Loader2,
+  CheckCircle2,
+  Building2,
+  MapPin,
+  Users,
+  Calendar,
+  ClipboardList,
+  Edit,
+  Copy,
+  Check,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+
+type View = "inicio" | "ferramentas" | "processos" | "modelos" | "conhecimento"
+type ToolView = null | "analise-mercado" | "plano-acao"
+
+export default function ConsultoriaHub() {
+  const [currentView, setCurrentView] = useState<View>("inicio")
+  const [currentTool, setCurrentTool] = useState<ToolView>(null)
+
+  const [analiseMercadoForm, setAnaliseMercadoForm] = useState({
+    nomeEmpresa: "",
+    segmento: "",
+    localizacao: "",
+    tamanho: "",
+    descricao: "",
+  })
+  const [analiseMercadoPdf, setAnaliseMercadoPdf] = useState<File | null>(null)
+  const [analiseMercadoResult, setAnaliseMercadoResult] = useState<string | null>(null)
+  const [analiseMercadoLoading, setAnaliseMercadoLoading] = useState(false)
+
+  const [planoAcaoForm, setPlanoAcaoForm] = useState({
+    nomeEmpresa: "",
+    contexto: "",
+    problema: "",
+    objetivos: "",
+    prazo: "",
+  })
+  const [planoAcaoPdf, setPlanoAcaoPdf] = useState<File | null>(null)
+  const [planoAcaoResult, setPlanoAcaoResult] = useState<string | null>(null)
+  const [planoAcaoLoading, setPlanoAcaoLoading] = useState(false)
+  const [analiseMercadoEditMode, setAnaliseMercadoEditMode] = useState(false)
+  const [planoAcaoEditMode, setPlanoAcaoEditMode] = useState(false)
+
+  useEffect(() => {
+    // Load PDF.js library from CDN
+    const script = document.createElement("script")
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+    script.async = true
+    script.onload = () => {
+      // Set worker after PDF.js loads
+      ;(window as any).pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+    }
+    document.head.appendChild(script)
+
+    return () => {
+      // Cleanup
+      if (document.head.contains(script)) {
+        document.head.removeChild(script)
+      }
+    }
+  }, [])
+
+  const handleAnaliseMercadoSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setAnaliseMercadoLoading(true)
+    setAnaliseMercadoResult(null)
+
+    try {
+      const formData = new FormData()
+      formData.append("nomeEmpresa", analiseMercadoForm.nomeEmpresa)
+      formData.append("segmento", analiseMercadoForm.segmento)
+      formData.append("localizacao", analiseMercadoForm.localizacao)
+      formData.append("tamanho", analiseMercadoForm.tamanho)
+      formData.append("descricao", analiseMercadoForm.descricao)
+      
+      if (analiseMercadoPdf) {
+        try {
+          const pdfText = await extractPdfText(analiseMercadoPdf)
+          formData.append("pdfContent", pdfText)
+        } catch (error) {
+          console.error("Error extracting PDF text:", error)
+        }
+      }
+
+      const response = await fetch("/api/analise-mercado", {
+        method: "POST",
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erro ao gerar análise")
+      }
+
+      setAnaliseMercadoResult(data.analise)
+    } catch (error) {
+      console.error("[v0] Error submitting analise-mercado:", error)
+      alert("Erro ao gerar análise de mercado. Tente novamente.")
+    } finally {
+      setAnaliseMercadoLoading(false)
+    }
+  }
+
+  const handlePlanoAcaoSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPlanoAcaoLoading(true)
+    setPlanoAcaoResult(null)
+
+    try {
+      const formData = new FormData()
+      formData.append("nomeEmpresa", planoAcaoForm.nomeEmpresa)
+      formData.append("contexto", planoAcaoForm.contexto)
+      formData.append("problema", planoAcaoForm.problema)
+      formData.append("objetivos", planoAcaoForm.objetivos)
+      formData.append("prazo", planoAcaoForm.prazo)
+      
+      if (planoAcaoPdf) {
+        try {
+          const pdfText = await extractPdfText(planoAcaoPdf)
+          formData.append("pdfContent", pdfText)
+        } catch (error) {
+          console.error("Error extracting PDF text:", error)
+        }
+      }
+
+      const response = await fetch("/api/plano-acao", {
+        method: "POST",
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erro ao gerar plano")
+      }
+
+      setPlanoAcaoResult(data.plano)
+    } catch (error) {
+      console.error("[v0] Error submitting plano-acao:", error)
+      alert("Erro ao gerar plano de ação. Tente novamente.")
+    } finally {
+      setPlanoAcaoLoading(false)
+    }
+  }
+
+  const resetAnaliseMercado = () => {
+    setAnaliseMercadoForm({
+      nomeEmpresa: "",
+      segmento: "",
+      localizacao: "",
+      tamanho: "",
+      descricao: "",
+    })
+    setAnaliseMercadoPdf(null)
+    setAnaliseMercadoResult(null)
+    setCurrentTool(null)
+  }
+
+  const resetPlanoAcao = () => {
+    setPlanoAcaoForm({
+      nomeEmpresa: "",
+      contexto: "",
+      problema: "",
+      objetivos: "",
+      prazo: "",
+    })
+    setPlanoAcaoPdf(null)
+    setPlanoAcaoResult(null)
+    setCurrentTool(null)
+  }
+
+  const downloadPDF = async (content: string, filename: string) => {
+    try {
+      // Dynamically import html2canvas-pro and jsPDF only on client-side
+      const html2canvas = (await import("html2canvas-pro")).default
+      const jsPDF = (await import("jspdf")).jsPDF
+
+      // Create element with markdown-formatted content
+      const element = document.createElement("div")
+      element.style.backgroundColor = "#ffffff"
+      element.style.padding = "40px"
+      element.style.fontFamily = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
+      element.style.lineHeight = "1.8"
+      element.style.color = "#1f2937"
+      element.style.fontSize = "11pt"
+      element.style.width = "210mm"
+
+      // Create title
+      const title = document.createElement("h1")
+      title.textContent = filename.replace(".pdf", "")
+      title.style.fontSize = "28pt"
+      title.style.fontWeight = "bold"
+      title.style.marginBottom = "24pt"
+      title.style.color = "#1f2937"
+      title.style.borderBottom = "2px solid #e5e7eb"
+      title.style.paddingBottom = "12pt"
+
+      // Create content div and render markdown as formatted HTML
+      const contentDiv = document.createElement("div")
+      contentDiv.style.color = "#1f2937"
+
+      // Parse markdown and convert to styled HTML
+      const lines = content.split("\n")
+      lines.forEach((line) => {
+        if (!line.trim()) {
+          const spacer = document.createElement("div")
+          spacer.style.height = "8pt"
+          contentDiv.appendChild(spacer)
+          return
+        }
+
+        let element: HTMLElement
+
+        // Heading 1
+        if (line.match(/^# /)) {
+          element = document.createElement("h2")
+          element.textContent = line.replace(/^# /, "")
+          element.style.fontSize = "18pt"
+          element.style.fontWeight = "bold"
+          element.style.marginTop = "16pt"
+          element.style.marginBottom = "12pt"
+          element.style.color = "#1f2937"
+        }
+        // Heading 2
+        else if (line.match(/^## /)) {
+          element = document.createElement("h3")
+          element.textContent = line.replace(/^## /, "")
+          element.style.fontSize = "14pt"
+          element.style.fontWeight = "bold"
+          element.style.marginTop = "12pt"
+          element.style.marginBottom = "8pt"
+          element.style.color = "#374151"
+        }
+        // Heading 3
+        else if (line.match(/^### /)) {
+          element = document.createElement("h4")
+          element.textContent = line.replace(/^### /, "")
+          element.style.fontSize = "12pt"
+          element.style.fontWeight = "bold"
+          element.style.marginTop = "10pt"
+          element.style.marginBottom = "6pt"
+          element.style.color = "#4b5563"
+        }
+        // Bold and italic
+        else if (line.match(/^\*\*\*.*\*\*\*$/)) {
+          element = document.createElement("p")
+          element.textContent = line.replace(/\*\*\*/g, "")
+          element.style.fontWeight = "bold"
+          element.style.fontStyle = "italic"
+          element.style.marginBottom = "8pt"
+        }
+        // Bold
+        else if (line.match(/^\*\*.*\*\*$/)) {
+          element = document.createElement("p")
+          element.textContent = line.replace(/\*\*/g, "")
+          element.style.fontWeight = "bold"
+          element.style.marginBottom = "8pt"
+        }
+        // Italic
+        else if (line.match(/^\*.*\*$/)) {
+          element = document.createElement("p")
+          element.textContent = line.replace(/\*/g, "")
+          element.style.fontStyle = "italic"
+          element.style.marginBottom = "8pt"
+        }
+        // Bullet list
+        else if (line.match(/^- /)) {
+          element = document.createElement("li")
+          element.textContent = line.replace(/^- /, "")
+          element.style.marginLeft = "20pt"
+          element.style.marginBottom = "4pt"
+        }
+        // Numbered list
+        else if (line.match(/^\d+\. /)) {
+          element = document.createElement("li")
+          element.textContent = line.replace(/^\d+\. /, "")
+          element.style.marginLeft = "20pt"
+          element.style.marginBottom = "4pt"
+        }
+        // Regular paragraph
+        else {
+          element = document.createElement("p")
+          element.textContent = line
+          element.style.marginBottom = "8pt"
+          element.style.color = "#1f2937"
+        }
+
+        contentDiv.appendChild(element)
+      })
+
+      element.appendChild(title)
+      element.appendChild(contentDiv)
+
+      // Add to DOM off-screen
+      element.style.position = "fixed"
+      element.style.left = "-9999px"
+      element.style.top = "-9999px"
+      document.body.appendChild(element)
+
+      // Render to canvas
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        logging: false,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        allowTaint: true,
+      })
+
+      // Create PDF
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      })
+
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const imgData = canvas.toDataURL("image/jpeg", 0.98)
+      const imgHeight = (canvas.height * pageWidth) / canvas.width
+      let heightLeft = imgHeight
+      let position = 0
+
+      pdf.addImage(imgData, "JPEG", 0, position, pageWidth, imgHeight)
+      heightLeft -= pageHeight
+
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight
+        pdf.addPage()
+        pdf.addImage(imgData, "JPEG", 0, position, pageWidth, imgHeight)
+        heightLeft -= pageHeight
+      }
+
+      pdf.save(filename)
+
+      // Cleanup
+      document.body.removeChild(element)
+    } catch (error) {
+      console.error("Error generating PDF:", error)
+      alert("Erro ao gerar PDF. Tente novamente.")
+    }
+  }
+
+  const extractPdfText = async (file: File): Promise<string> => {
+    const arrayBuffer = await file.arrayBuffer()
+    const pdf = await (window as any).pdfjsLib.getDocument({ data: arrayBuffer }).promise
+    let text = ""
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i)
+      const textContent = await page.getTextContent()
+      const pageText = textContent.items.map((item: any) => item.str).join(" ")
+      text += pageText + "\n"
+    }
+
+    return text
+  }
+
+  return (
+    <div className="flex min-h-screen bg-gray-50">
+      <aside className="w-64 bg-white border-r border-gray-200 flex flex-col">
+        {/* Logo */}
+        <div className="p-6 border-b border-gray-200">
+          <div className={`${variableFonts.unbounded.className} font-bold text-[30px] text-gray-800`}>Porter OS</div>
+          <div className="text-xs text-gray-500 mt-1">Central de Conhecimento</div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 py-6 px-4">
+          <button
+            onClick={() => setCurrentView("inicio")}
+            className={`flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg w-full mb-1 transition-colors ${
+              currentView === "inicio" ? "bg-rose-50 text-rose-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <Home className="w-4 h-4" />
+            <span>Início</span>
+          </button>
+
+          <button
+            onClick={() => setCurrentView("ferramentas")}
+            className={`flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg w-full mb-1 transition-colors ${
+              currentView === "ferramentas" ? "bg-rose-50 text-rose-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <Wrench className="w-4 h-4" />
+            <span>Ferramentas</span>
+          </button>
+
+          <button
+            onClick={() => setCurrentView("processos")}
+            className={`flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg w-full mb-1 transition-colors ${
+              currentView === "processos" ? "bg-rose-50 text-rose-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Processos</span>
+          </button>
+
+          <button
+            onClick={() => setCurrentView("modelos")}
+            className={`flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg w-full mb-1 transition-colors ${
+              currentView === "modelos" ? "bg-rose-50 text-rose-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <FolderOpen className="w-4 h-4" />
+            <span>Modelos & Templates</span>
+          </button>
+
+          <button
+            onClick={() => setCurrentView("conhecimento")}
+            className={`flex items-center gap-3 px-4 py-2.5 text-sm rounded-lg w-full mb-1 transition-colors ${
+              currentView === "conhecimento" ? "bg-rose-50 text-rose-600 font-medium" : "text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Base de Conhecimento</span>
+          </button>
+        </nav>
+
+        {/* User Profile */}
+        <div className="p-4 border-t border-gray-200">
+          <button className="flex items-center gap-3 w-full hover:bg-gray-50 p-2 rounded-lg transition-colors">
+            <Avatar className="w-9 h-9 bg-rose-600">
+              <AvatarFallback className="bg-rose-600 text-white text-sm font-medium">MC</AvatarFallback>
+            </Avatar>
+            <div className="flex-1 text-left">
+              <div className="text-sm font-medium text-gray-900">Pedro Henrique</div>
+              <div className="text-xs text-gray-500">Finance Associate</div>
+            </div>
+            <ChevronDown className="w-4 h-4 text-gray-400" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col">
+        <header className="bg-white border-b border-gray-200 px-8 py-5">
+          <h1 className="text-xl font-semibold text-gray-900">
+            {currentView === "inicio" && "Início"}
+            {currentView === "ferramentas" && !currentTool && "Ferramentas"}
+            {currentView === "ferramentas" && currentTool === "analise-mercado" && "Análise de Mercado"}
+            {currentView === "ferramentas" && currentTool === "plano-acao" && "Plano de Ação"}
+            {currentView === "processos" && "Processos"}
+            {currentView === "modelos" && "Modelos & Templates"}
+            {currentView === "conhecimento" && "Base de Conhecimento"}
+          </h1>
+        </header>
+
+        <main className="flex-1 p-8">
+          {/* View: Início (Dashboard) */}
+          {currentView === "inicio" && (
+            <div>
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">Olá, Pedro Henrique!</h2>
+                <p className="text-gray-600">Bem-vindo de volta ao seu hub de conhecimento.</p>
+              </div>
+
+              {/* Quick Access Section */}
+              <section className="mb-10">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <Zap className="w-5 h-5 text-rose-600" />
+                  Acesso Rápido
+                </h3>
+                <div className="grid grid-cols-3 gap-6">
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-rose-100 flex items-center justify-center mb-4">
+                        <FileEdit className="w-6 h-6 text-rose-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Novo Relatório</h4>
+                      <p className="text-sm text-gray-600">Criar relatório de diagnóstico ou análise</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
+                        <Calculator className="w-6 h-6 text-blue-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Calculadora de ROI</h4>
+                      <p className="text-sm text-gray-600">Calcular retorno sobre investimento</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center mb-4">
+                        <BookOpen className="w-6 h-6 text-purple-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Playbook de Vendas</h4>
+                      <p className="text-sm text-gray-600">Guia completo de processos comerciais</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center mb-4">
+                        <TrendingUp className="w-6 h-6 text-green-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Dashboard Analytics</h4>
+                      <p className="text-sm text-gray-600">Visualizar métricas e indicadores</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center mb-4">
+                        <Presentation className="w-6 h-6 text-orange-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Template de Proposta</h4>
+                      <p className="text-sm text-gray-600">Modelo para propostas comerciais</p>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="hover:shadow-lg transition-shadow cursor-pointer border-gray-200">
+                    <CardContent className="pt-6">
+                      <div className="w-12 h-12 rounded-lg bg-indigo-100 flex items-center justify-center mb-4">
+                        <Search className="w-6 h-6 text-indigo-600" />
+                      </div>
+                      <h4 className="font-semibold text-gray-900 mb-2">Pesquisa de Mercado</h4>
+                      <p className="text-sm text-gray-600">Ferramentas de análise competitiva</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </section>
+
+              {/* What's New Section */}
+              <section>
+                <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-rose-600" />
+                  Novidades
+                </h3>
+                <Card className="border-gray-200">
+                  <CardContent className="p-0">
+                    <div className="divide-y divide-gray-100">
+                      <div className="flex items-start gap-4 p-4 hover:bg-gray-50 transition-colors">
+                        <div className="w-10 h-10 rounded bg-rose-100 flex items-center justify-center flex-shrink-0">
+                          <FileSpreadsheet className="w-5 h-5 text-rose-600" />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-medium text-gray-900 mb-1">
+                            Nova planilha de análise financeira disponível
+                          </h4>
+                          <p className="text-sm text-gray-600 mb-2">
+                            Template atualizado com novas fórmulas e dashboards automáticos
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-xs bg-rose-50 text-rose-700 border-rose-200">
+                              Novo
+                            </Badge>
+                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              Há 2 dias
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-4 p-4 hover:bg-gray-50 transition-colors">
+                        <div className="w-10 h-10 rounded bg-blue-100 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-medium text-gray-900 mb-1">
+                            Atualização: Processo de Onboarding de Clientes
+                          </h4>
+                          <p className="text-sm text-gray-600 mb-2">Revisão completa do fluxo com novos checkpoints</p>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                              Atualizado
+                            </Badge>
+                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              Há 5 dias
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-4 p-4 hover:bg-gray-50 transition-colors">
+                        <div className="w-10 h-10 rounded bg-purple-100 flex items-center justify-center flex-shrink-0">
+                          <Wrench className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-medium text-gray-900 mb-1">Nova ferramenta: Gerador de Propostas IA</h4>
+                          <p className="text-sm text-gray-600 mb-2">
+                            Crie propostas comerciais automaticamente usando IA
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant="secondary"
+                              className="text-xs bg-purple-50 text-purple-700 border-purple-200"
+                            >
+                              Novo
+                            </Badge>
+                            <span className="text-xs text-gray-500 flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              Há 1 semana
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+            </div>
+          )}
+
+          {/* View: Ferramentas */}
+          {currentView === "ferramentas" && !currentTool && (
+            <div>
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">Ferramentas</h2>
+                <p className="text-gray-600">Acesse calculadoras, scrapers e recursos externos</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-6">
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-3">
+                      <Calculator className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <CardTitle className="text-lg">Calculadora de ROI</CardTitle>
+                    <CardDescription>
+                      Calcule o retorno sobre investimento de projetos e iniciativas estratégicas
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center mb-3">
+                      <Globe className="w-6 h-6 text-purple-600" />
+                    </div>
+                    <CardTitle className="text-lg">Web Scraper</CardTitle>
+                    <CardDescription>Extraia dados de websites e marketplaces para análise competitiva</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center mb-3">
+                      <FileEdit className="w-6 h-6 text-green-600" />
+                    </div>
+                    <CardTitle className="text-lg">Gerador de Propostas</CardTitle>
+                    <CardDescription>Crie propostas comerciais personalizadas automaticamente com IA</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center mb-3">
+                      <DollarSign className="w-6 h-6 text-orange-600" />
+                    </div>
+                    <CardTitle className="text-lg">Simulador de Preços</CardTitle>
+                    <CardDescription>Simule cenários de precificação e margens de lucro</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-indigo-100 flex items-center justify-center mb-3">
+                      <TrendingUp className="w-6 h-6 text-indigo-600" />
+                    </div>
+                    <CardTitle className="text-lg">Dashboard Analytics</CardTitle>
+                    <CardDescription>Visualize e analise métricas e KPIs em tempo real</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button className="w-full bg-rose-600 hover:bg-rose-700 text-white">
+                      <ExternalLink className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-rose-100 flex items-center justify-center mb-3">
+                      <Search className="w-6 h-6 text-rose-600" />
+                    </div>
+                    <CardTitle className="text-lg">Análise de Mercado</CardTitle>
+                    <CardDescription>Gere análises completas de mercado usando IA para seus clientes</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button
+                      onClick={() => setCurrentTool("analise-mercado")}
+                      className="w-full bg-rose-600 hover:bg-rose-700 text-white"
+                    >
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-teal-100 flex items-center justify-center mb-3">
+                      <ClipboardList className="w-6 h-6 text-teal-600" />
+                    </div>
+                    <CardTitle className="text-lg">Plano de Ação</CardTitle>
+                    <CardDescription>
+                      Crie planos de ação detalhados para resolver problemas dos clientes
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button
+                      onClick={() => setCurrentTool("plano-acao")}
+                      className="w-full bg-rose-600 hover:bg-rose-700 text-white"
+                    >
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Abrir
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {currentView === "ferramentas" && currentTool === "analise-mercado" && (
+            <div>
+              <Button variant="ghost" onClick={resetAnaliseMercado} className="mb-6 text-gray-600 hover:text-gray-900">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar para Ferramentas
+              </Button>
+
+              <div className="max-w-4xl overflow-visible">
+                <div className="mb-8">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-rose-100 flex items-center justify-center">
+                      <Search className="w-5 h-5 text-rose-600" />
+                    </div>
+                    Análise de Mercado com IA
+                  </h2>
+                  <p className="text-gray-600">
+                    Preencha os dados do cliente para gerar uma análise completa de mercado usando inteligência
+                    artificial
+                  </p>
+                </div>
+
+                {!analiseMercadoResult ? (
+                  <Card className="border-gray-200">
+                    <CardContent className="pt-6">
+                      <form onSubmit={handleAnaliseMercadoSubmit} className="space-y-6">
+                        <div className="grid grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <Label htmlFor="nomeEmpresa" className="text-sm font-medium text-gray-900">
+                              Nome da Empresa *
+                            </Label>
+                            <div className="relative">
+                              <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <Input
+                                id="nomeEmpresa"
+                                required
+                                placeholder="Ex: TechCorp Brasil"
+                                value={analiseMercadoForm.nomeEmpresa}
+                                onChange={(e) =>
+                                  setAnaliseMercadoForm({ ...analiseMercadoForm, nomeEmpresa: e.target.value })
+                                }
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="segmento" className="text-sm font-medium text-gray-900">
+                              Segmento *
+                            </Label>
+                            <Input
+                              id="segmento"
+                              required
+                              placeholder="Ex: E-commerce, Fintech, SaaS"
+                              value={analiseMercadoForm.segmento}
+                              onChange={(e) =>
+                                setAnaliseMercadoForm({ ...analiseMercadoForm, segmento: e.target.value })
+                              }
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="localizacao" className="text-sm font-medium text-gray-900">
+                              Localização
+                            </Label>
+                            <div className="relative">
+                              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <Input
+                                id="localizacao"
+                                placeholder="Ex: São Paulo, Brasil"
+                                value={analiseMercadoForm.localizacao}
+                                onChange={(e) =>
+                                  setAnaliseMercadoForm({ ...analiseMercadoForm, localizacao: e.target.value })
+                                }
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="tamanho" className="text-sm font-medium text-gray-900">
+                              Tamanho da Empresa
+                            </Label>
+                            <div className="relative">
+                              <Users className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <Input
+                                id="tamanho"
+                                placeholder="Ex: 50 funcionários, R$ 5M faturamento"
+                                value={analiseMercadoForm.tamanho}
+                                onChange={(e) =>
+                                  setAnaliseMercadoForm({ ...analiseMercadoForm, tamanho: e.target.value })
+                                }
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="descricao" className="text-sm font-medium text-gray-900">
+                            Descrição Adicional
+                          </Label>
+                          <Textarea
+                            id="descricao"
+                            placeholder="Adicione informações relevantes sobre o cliente, produtos, diferenciais, desafios atuais, etc."
+                            rows={4}
+                            value={analiseMercadoForm.descricao}
+                            onChange={(e) =>
+                              setAnaliseMercadoForm({ ...analiseMercadoForm, descricao: e.target.value })
+                            }
+                            className="resize-none"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="pdfFileAnalise" className="text-sm font-medium text-gray-900">
+                            Documento PDF (Opcional)
+                          </Label>
+                          <div className="flex items-center gap-3">
+                            <Input
+                              id="pdfFileAnalise"
+                              type="file"
+                              accept=".pdf"
+                              onChange={(e) => setAnaliseMercadoPdf(e.target.files?.[0] || null)}
+                              className="flex-1"
+                            />
+                            {analiseMercadoPdf && (
+                              <span className="text-xs text-gray-600 whitespace-nowrap">
+                                ✓ {analiseMercadoPdf.name}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-500">
+                            Faça upload de um PDF com documentos relevantes para enriquecer a análise
+                          </p>
+                        </div>
+
+                        <div className="flex gap-3 pt-4">
+                          <Button
+                            type="submit"
+                            disabled={analiseMercadoLoading}
+                            className="flex-1 bg-rose-600 hover:bg-rose-700 text-white"
+                          >
+                            {analiseMercadoLoading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Gerando Análise...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-4 h-4 mr-2" />
+                                Gerar Análise de Mercado
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={resetAnaliseMercado}
+                            disabled={analiseMercadoLoading}
+                          >
+                            Cancelar
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="space-y-4">
+                    <Card className="border-green-200 bg-green-50">
+                      <CardContent className="pt-6">
+                        <div className="flex items-start gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <div>
+                            <h3 className="font-semibold text-green-900 mb-1">Análise Gerada com Sucesso!</h3>
+                            <p className="text-sm text-green-700">
+                              A análise de mercado para{" "}
+                              <span className="font-medium">{analiseMercadoForm.nomeEmpresa}</span> foi gerada.
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="border-gray-200 overflow-visible">
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <CardTitle>Resultado da Análise</CardTitle>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAnaliseMercadoEditMode(!analiseMercadoEditMode)}
+                            >
+                              <Edit className="w-4 h-4 mr-2" />
+                              {analiseMercadoEditMode ? "Visualizar" : "Editar"}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                await downloadPDF(analiseMercadoResult || "", `Analise-Mercado-${analiseMercadoForm.nomeEmpresa}.pdf`)
+                              }}
+                            >
+                              <Download className="w-4 h-4 mr-2" />
+                              PDF
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                navigator.clipboard.writeText(analiseMercadoResult)
+                                alert("Análise copiada para a área de transferência!")
+                              }}
+                            >
+                              <Copy className="w-4 h-4 mr-2" />
+                              Copiar
+                            </Button>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="overflow-visible">
+                        {analiseMercadoEditMode ? (
+                          <div className="space-y-3">
+                            <Textarea
+                              value={analiseMercadoResult || ""}
+                              onChange={(e) => setAnaliseMercadoResult(e.target.value)}
+                              className="min-h-96 font-mono text-sm w-full"
+                              placeholder="Edite o conteúdo aqui..."
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={() => setAnaliseMercadoEditMode(false)}
+                                className="bg-rose-600 hover:bg-rose-700 text-white"
+                              >
+                                <Check className="w-4 h-4 mr-2" />
+                                Salvar Alterações
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => setAnaliseMercadoEditMode(false)}
+                              >
+                                Cancelar
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <MarkdownRenderer content={analiseMercadoResult} />
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    <div className="flex gap-3">
+                      <Button onClick={resetAnaliseMercado} className="bg-rose-600 hover:bg-rose-700 text-white">
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Nova Análise
+                      </Button>
+                      <Button variant="outline" onClick={() => setCurrentTool(null)}>
+                        Voltar para Ferramentas
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {currentView === "ferramentas" && currentTool === "plano-acao" && (
+            <div>
+              <Button variant="ghost" onClick={resetPlanoAcao} className="mb-6 text-gray-600 hover:text-gray-900">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar para Ferramentas
+              </Button>
+
+              <div className="max-w-4xl overflow-visible">
+                <div className="mb-8">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-teal-100 flex items-center justify-center">
+                      <ClipboardList className="w-5 h-5 text-teal-600" />
+                    </div>
+                    Plano de Ação com IA
+                  </h2>
+                  <p className="text-gray-600">
+                    Descreva o problema do cliente para gerar um plano de ação detalhado e executável
+                  </p>
+                </div>
+
+                {!planoAcaoResult ? (
+                  <Card className="border-gray-200">
+                    <CardContent className="pt-6">
+                      <form onSubmit={handlePlanoAcaoSubmit} className="space-y-6">
+                        <div className="grid grid-cols-2 gap-6">
+                          <div className="space-y-2">
+                            <Label htmlFor="nomeEmpresaPlano" className="text-sm font-medium text-gray-900">
+                              Nome da Empresa/Cliente *
+                            </Label>
+                            <div className="relative">
+                              <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <Input
+                                id="nomeEmpresaPlano"
+                                required
+                                placeholder="Ex: Indústria ABC"
+                                value={planoAcaoForm.nomeEmpresa}
+                                onChange={(e) => setPlanoAcaoForm({ ...planoAcaoForm, nomeEmpresa: e.target.value })}
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="prazo" className="text-sm font-medium text-gray-900">
+                              Prazo Desejado
+                            </Label>
+                            <div className="relative">
+                              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                              <Input
+                                id="prazo"
+                                placeholder="Ex: 3 meses, 6 semanas"
+                                value={planoAcaoForm.prazo}
+                                onChange={(e) => setPlanoAcaoForm({ ...planoAcaoForm, prazo: e.target.value })}
+                                className="pl-10"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="contexto" className="text-sm font-medium text-gray-900">
+                            Contexto do Cliente
+                          </Label>
+                          <Textarea
+                            id="contexto"
+                            placeholder="Descreva o contexto: setor de atuação, tamanho da empresa, situação atual, etc."
+                            rows={3}
+                            value={planoAcaoForm.contexto}
+                            onChange={(e) => setPlanoAcaoForm({ ...planoAcaoForm, contexto: e.target.value })}
+                            className="resize-none"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="problema" className="text-sm font-medium text-gray-900">
+                            Problema a Resolver *
+                          </Label>
+                          <Textarea
+                            id="problema"
+                            required
+                            placeholder="Descreva detalhadamente o problema que precisa ser resolvido. Seja específico sobre sintomas, impacts e desafios."
+                            rows={4}
+                            value={planoAcaoForm.problema}
+                            onChange={(e) => setPlanoAcaoForm({ ...planoAcaoForm, problema: e.target.value })}
+                            className="resize-none"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="objetivos" className="text-sm font-medium text-gray-900">
+                            Objetivos Esperados
+                          </Label>
+                          <Textarea
+                            id="objetivos"
+                            placeholder="Quais os resultados esperados? O que deve ser alcançado ao resolver este problema?"
+                            rows={3}
+                            value={planoAcaoForm.objetivos}
+                            onChange={(e) => setPlanoAcaoForm({ ...planoAcaoForm, objetivos: e.target.value })}
+                            className="resize-none"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="pdfFilePlano" className="text-sm font-medium text-gray-900">
+                            Documento PDF (Opcional)
+                          </Label>
+                          <div className="flex items-center gap-3">
+                            <Input
+                              id="pdfFilePlano"
+                              type="file"
+                              accept=".pdf"
+                              onChange={(e) => setPlanoAcaoPdf(e.target.files?.[0] || null)}
+                              className="flex-1"
+                            />
+                            {planoAcaoPdf && (
+                              <span className="text-xs text-gray-600 whitespace-nowrap">
+                                ✓ {planoAcaoPdf.name}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-500">
+                            Faça upload de um PDF com documentos relevantes para enriquecer o plano
+                          </p>
+                        </div>
+
+                        <div className="flex gap-3 pt-4">
+                          <Button
+                            type="submit"
+                            disabled={planoAcaoLoading}
+                            className="flex-1 bg-rose-600 hover:bg-rose-700 text-white"
+                          >
+                            {planoAcaoLoading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Gerando Plano...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-4 h-4 mr-2" />
+                                Gerar Plano de Ação
+                              </>
+                            )}
+                          </Button>
+                          <Button type="button" variant="outline" onClick={resetPlanoAcao} disabled={planoAcaoLoading}>
+                            Cancelar
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="space-y-4 overflow-visible">
+                    <Card className="border-green-200 bg-green-50 overflow-visible">
+                      <CardContent className="pt-6">
+                        <div className="flex items-start gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <div>
+                            <h3 className="font-semibold text-green-900 mb-1">Plano de Ação Gerado com Sucesso!</h3>
+                            <p className="text-sm text-green-700">
+                              O plano de ação para <span className="font-medium">{planoAcaoForm.nomeEmpresa}</span> foi
+                              criado.
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="border-gray-200 overflow-visible">
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <CardTitle>Plano de Ação Detalhado</CardTitle>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPlanoAcaoEditMode(!planoAcaoEditMode)}
+                            >
+                              <Edit className="w-4 h-4 mr-2" />
+                              {planoAcaoEditMode ? "Visualizar" : "Editar"}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={async () => {
+                                await downloadPDF(planoAcaoResult || "", `Plano-Acao-${planoAcaoForm.nomeEmpresa}.pdf`)
+                              }}
+                            >
+                              <Download className="w-4 h-4 mr-2" />
+                              PDF
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                navigator.clipboard.writeText(planoAcaoResult)
+                                alert("Plano copiado para a área de transferência!")
+                              }}
+                            >
+                              <Copy className="w-4 h-4 mr-2" />
+                              Copiar
+                            </Button>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="overflow-visible">
+                        {planoAcaoEditMode ? (
+                          <div className="space-y-3">
+                            <Textarea
+                              value={planoAcaoResult || ""}
+                              onChange={(e) => setPlanoAcaoResult(e.target.value)}
+                              className="min-h-96 font-mono text-sm w-full"
+                              placeholder="Edite o conteúdo aqui..."
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                onClick={() => setPlanoAcaoEditMode(false)}
+                                className="bg-rose-600 hover:bg-rose-700 text-white"
+                              >
+                                <Check className="w-4 h-4 mr-2" />
+                                Salvar Alterações
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => setPlanoAcaoEditMode(false)}
+                              >
+                                Cancelar
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <MarkdownRenderer content={planoAcaoResult} />
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    <div className="flex gap-3">
+                      <Button onClick={resetPlanoAcao} className="bg-rose-600 hover:bg-rose-700 text-white">
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Novo Plano
+                      </Button>
+                      <Button variant="outline" onClick={() => setCurrentTool(null)}>
+                        Voltar para Ferramentas
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* View: Processos */}
+          {currentView === "processos" && (
+            <div>
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">Processos</h2>
+                <p className="text-gray-600">Procedimentos operacionais padrão e diretrizes</p>
+              </div>
+
+              <Card className="border-gray-200">
+                <CardContent className="p-0">
+                  <div className="divide-y divide-gray-100">
+                    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-10 h-10 rounded bg-rose-100 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-5 h-5 text-rose-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-gray-900 mb-1">Processo de Onboarding de Clientes</h4>
+                          <p className="text-sm text-gray-600">Fluxo completo de integração de novos clientes</p>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="secondary" className="text-xs bg-rose-50 text-rose-700 border-rose-200">
+                              Operacional
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Ver
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-10 h-10 rounded bg-blue-100 flex items-center justify-center flex-shrink-0">
+                          <DollarSign className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-gray-900 mb-1">Aprovação de Propostas Comerciais</h4>
+                          <p className="text-sm text-gray-600">Workflow de criação e aprovação de propostas</p>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                              Financeiro
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Ver
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-10 h-10 rounded bg-purple-100 flex items-center justify-center flex-shrink-0">
+                          <Award className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-gray-900 mb-1">Gestão de Qualidade de Projetos</h4>
+                          <p className="text-sm text-gray-600">Checklist de qualidade e revisão de entregas</p>
+                          <div className="flex gap-2 mt-2">
+                            <Badge
+                              variant="secondary"
+                              className="text-xs bg-purple-50 text-purple-700 border-purple-200"
+                            >
+                              Qualidade
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Ver
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-10 h-10 rounded bg-green-100 flex items-center justify-center flex-shrink-0">
+                          <Users className="w-5 h-5 text-green-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-gray-900 mb-1">Reuniões de Diagnóstico</h4>
+                          <p className="text-sm text-gray-600">Roteiro para reuniões iniciais com clientes</p>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="secondary" className="text-xs bg-green-50 text-green-700 border-green-200">
+                              Operacional
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Ver
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="w-10 h-10 rounded bg-orange-100 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-5 h-5 text-orange-600" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-gray-900 mb-1">Elaboração de Relatórios Executivos</h4>
+                          <p className="text-sm text-gray-600">Guia para criação de relatórios para C-Level</p>
+                          <div className="flex gap-2 mt-2">
+                            <Badge
+                              variant="secondary"
+                              className="text-xs bg-orange-50 text-orange-700 border-orange-200"
+                            >
+                              Comunicação
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4 mr-2" />
+                        Ver
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* View: Modelos */}
+          {currentView === "modelos" && (
+            <div>
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">Modelos & Templates</h2>
+                <p className="text-gray-600">Apresentações, planilhas e documentos prontos para uso</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-6">
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center mb-3">
+                      <Presentation className="w-6 h-6 text-orange-600" />
+                    </div>
+                    <CardTitle className="text-lg">Comitê Estratégico</CardTitle>
+                    <CardDescription>Template PowerPoint para agenda de Comitê Estratégico</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center mb-3">
+                      <FileSpreadsheet className="w-6 h-6 text-green-600" />
+                    </div>
+                    <CardTitle className="text-lg">Tracker de Orçamentos</CardTitle>
+                    <CardDescription>Planilha Excel pronta para aplicação da metodologia Tracker de Orçamentos</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-3">
+                      <FileText className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <CardTitle className="text-lg">Relatório Diagnóstico</CardTitle>
+                    <CardDescription>Documento Word para relatórios de diagnóstico empresarial</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center mb-3">
+                      <Presentation className="w-6 h-6 text-purple-600" />
+                    </div>
+                    <CardTitle className="text-lg">Business Plan</CardTitle>
+                    <CardDescription>Template completo de plano de negócios em PowerPoint</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-rose-100 flex items-center justify-center mb-3">
+                      <FileSpreadsheet className="w-6 h-6 text-rose-600" />
+                    </div>
+                    <CardTitle className="text-lg">Dashboard de KPIs</CardTitle>
+                    <CardDescription>Planilha interativa para monitoramento de indicadores</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200 hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="w-12 h-12 rounded-lg bg-indigo-100 flex items-center justify-center mb-3">
+                      <FileText className="w-6 h-6 text-indigo-600" />
+                    </div>
+                    <CardTitle className="text-lg">Contrato de Consultoria</CardTitle>
+                    <CardDescription>Modelo de contrato de prestação de serviços</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-2">
+                      <Button className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" size="sm">
+                        <Download className="w-4 h-4 mr-2" />
+                        Download
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <ExternalLink className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {/* View: Base de Conhecimento */}
+          {currentView === "conhecimento" && (
+            <div>
+              <div className="mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-1">Base de Conhecimento</h2>
+                <p className="text-gray-600">Documentação, guias e artigos de referência</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <Card className="border-gray-200">
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-rose-600" />
+                      Metodologias
+                    </CardTitle>
+                    <CardDescription>Frameworks e metodologias de consultoria</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2">
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                          Análise SWOT Completa
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                          Framework de Porter
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                          Balanced Scorecard
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                          OKRs e Metas
+                        </a>
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200">
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-blue-600" />
+                      Guias Práticos
+                    </CardTitle>
+                    <CardDescription>Guias passo a passo para atividades comuns</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2">
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                          Como conduzir entrevistas
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                          Mapeamento de processos
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                          Apresentação de resultados
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                          Gestão de stakeholders
+                        </a>
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200">
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-green-600" />
+                      Estudos de Caso
+                    </CardTitle>
+                    <CardDescription>Cases de sucesso e lições aprendidas</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2">
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                          Reestruturação Empresa X
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                          Transformação Digital Y
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                          Expansão Comercial Z
+                        </a>
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+
+                <Card className="border-gray-200">
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Award className="w-5 h-5 text-purple-600" />
+                      Melhores Práticas
+                    </CardTitle>
+                    <CardDescription>Standards e recomendações da indústria</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2">
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+                          Gestão de Projetos PMI
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+                          Metodologias Ágeis
+                        </a>
+                      </li>
+                      <li>
+                        <a href="#" className="text-sm text-gray-700 hover:text-rose-600 flex items-center gap-2">
+                          <div className="w-1.5 h-1.5 rounded-full bg-purple-600" />
+                          Governança Corporativa
+                        </a>
+                      </li>
+                    </ul>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+
+
